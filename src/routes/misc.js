@@ -29,6 +29,23 @@ usersRouter.get('/', requireAdmin, async (_req, res) => {
   res.json(await User.find().sort({ createdAt: -1 }).limit(1000));
 });
 
+usersRouter.post('/', requireAdmin, async (req, res) => {
+  const data = pick(req.body, ['name', 'email', 'password', 'interest', 'phone', 'role']);
+  if (!data.name || !data.email || !data.password) {
+    throw new HttpError(400, 'Name, email and password are required.');
+  }
+  if (String(data.password).length < 8) {
+    throw new HttpError(400, 'Use a password with at least 8 characters.');
+  }
+  if (data.role && !['user', 'admin'].includes(data.role)) {
+    throw new HttpError(400, 'Role must be user or admin.');
+  }
+  const existing = await User.findOne({ email: String(data.email).toLowerCase().trim() });
+  if (existing) throw new HttpError(409, 'That email already has an account.');
+  const user = await User.create({ ...data, role: data.role || 'user' });
+  res.status(201).json(user);
+});
+
 usersRouter.patch('/:id', requireAdmin, async (req, res) => {
   const user = await findOr404(User, { _id: req.params.id });
   const data = pick(req.body, ['role', 'interest']);
